@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sweet Shop Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .login-form {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background: #5a6fd8;
+        }
+        .demo-creds {
+            background: #e9ecef;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 15px;
+        }
+        .sweets-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .sweet-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🍭 Sweet Shop Management System</h1>
+            <p>Simple HTML Test Version</p>
+        </div>
+
+        <div id="loginSection" class="login-form">
+            <h2>Login</h2>
+            <div class="form-group">
+                <input type="email" id="email" placeholder="Email" value="admin@sweetshop.com">
+            </div>
+            <div class="form-group">
+                <input type="password" id="password" placeholder="Password" value="admin123">
+            </div>
+            <button onclick="login()">Login</button>
+            
+            <div class="demo-creds">
+                <h3>Demo Credentials:</h3>
+                <p><strong>Admin:</strong> admin@sweetshop.com / admin123</p>
+                <p><strong>User:</strong> user@sweetshop.com / user123</p>
+            </div>
+        </div>
+
+        <div id="status"></div>
+        <div id="userInfo" style="display: none;">
+            <h2>Welcome, <span id="userName"></span>!</h2>
+            <button onclick="logout()">Logout</button>
+            <button onclick="fetchSweets()">Load Sweets</button>
+        </div>
+
+        <div id="sweetsSection"></div>
+    </div>
+
+    <script>
+        let currentUser = null;
+        let authToken = null;
+
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            showStatus('Logging in...', 'info');
+            
+            try {
+                const response = await fetch('http://localhost:3000/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    authToken = data.token;
+                    currentUser = data.user;
+                    
+                    document.getElementById('loginSection').style.display = 'none';
+                    document.getElementById('userInfo').style.display = 'block';
+                    document.getElementById('userName').textContent = currentUser.name;
+                    
+                    showStatus(`✅ Login successful! Welcome ${currentUser.name} (${currentUser.role})`, 'success');
+                    fetchSweets();
+                } else {
+                    const error = await response.json();
+                    showStatus(`❌ Login failed: ${error.error}`, 'error');
+                }
+            } catch (error) {
+                showStatus(`❌ Connection error: ${error.message}`, 'error');
+            }
+        }
+
+        async function fetchSweets() {
+            if (!authToken) return;
+            
+            showStatus('Loading sweets...', 'info');
+            
+            try {
+                const response = await fetch('http://localhost:3000/api/sweets', {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`
+                    }
+                });
+
+                if (response.ok) {
+                    const sweets = await response.json();
+                    displaySweets(sweets);
+                    showStatus(`✅ Loaded ${sweets.length} sweets successfully!`, 'success');
+                } else {
+                    showStatus('❌ Failed to load sweets', 'error');
+                }
+            } catch (error) {
+                showStatus(`❌ Error loading sweets: ${error.message}`, 'error');
+            }
+        }
+
+        function displaySweets(sweets) {
+            const container = document.getElementById('sweetsSection');
+            
+            if (sweets.length === 0) {
+                container.innerHTML = '<p>No sweets available.</p>';
+                return;
+            }
+
+            const html = `
+                <h2>Available Sweets (${sweets.length})</h2>
+                <div class="sweets-grid">
+                    ${sweets.map(sweet => `
+                        <div class="sweet-card">
+                            <h3>${sweet.name}</h3>
+                            <p><strong>Category:</strong> ${sweet.category}</p>
+                            <p><strong>Price:</strong> $${sweet.price}</p>
+                            <p><strong>Stock:</strong> ${sweet.quantity}</p>
+                            ${sweet.description ? `<p>${sweet.description}</p>` : ''}
+                            <button ${sweet.quantity === 0 ? 'disabled' : ''}>
+                                ${sweet.quantity > 0 ? 'Purchase' : 'Out of Stock'}
+                            </button>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            
+            container.innerHTML = html;
+        }
+
+        function logout() {
+            authToken = null;
+            currentUser = null;
+            document.getElementById('loginSection').style.display = 'block';
+            document.getElementById('userInfo').style.display = 'none';
+            document.getElementById('sweetsSection').innerHTML = '';
+            showStatus('Logged out successfully', 'info');
+        }
+
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+
+        // Test backend connection on load
+        window.onload = async function() {
+            try {
+                const response = await fetch('http://localhost:3000/health');
+                if (response.ok) {
+                    showStatus('✅ Backend server is running and accessible!', 'success');
+                } else {
+                    showStatus('⚠️ Backend server responded but with error', 'error');
+                }
+            } catch (error) {
+                showStatus('❌ Cannot connect to backend server. Make sure it\'s running on port 3000.', 'error');
+            }
+        };
+    </script>
+</body>
+</html>
